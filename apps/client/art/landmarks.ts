@@ -101,11 +101,12 @@ export function frontageDetails(
     c.drawImage(panel(o.type), -3.6, -3.6, 7.2, 3.6);
     if (sky.night > 0.05) {
       const halo = c.createRadialGradient(0.6, -2.15, 0, 0.6, -2.15, 2.85);
-      halo.addColorStop(0, "#ffc74a66");
-      halo.addColorStop(0.55, "#54d4e530");
+      // Fade the stops together. Switching the additive gradient from opaque
+      // to fractional globalAlpha can stall the GPU on the first dawn frame.
+      halo.addColorStop(0, `rgba(255,199,74,${(102 * sky.night) / 255})`);
+      halo.addColorStop(0.55, `rgba(84,212,229,${(48 * sky.night) / 255})`);
       halo.addColorStop(1, "#52ebcd00");
       c.globalCompositeOperation = "lighter";
-      c.globalAlpha *= sky.night;
       c.fillStyle = halo;
       c.fillRect(-3, -5.3, 7, 6.5);
     }

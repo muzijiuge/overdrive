@@ -802,7 +802,13 @@ onMounted(async () => {
     <div v-if="!connected" class="veil">
       {{ error || "连接中断，正在重连星港市…" }}
     </div>
-    <div class="diag" v-if="info" :data-visible="visiblePlayers">
+    <div
+      class="diag"
+      v-if="info"
+      :data-visible="visiblePlayers"
+      :data-tick="s.tick"
+      :data-rain="s.rain"
+    >
       {{ fps }} FPS　X {{ s.me.x.toFixed(1) }} Y {{ s.me.y.toFixed(1) }}　{{
         s.tick
       }}　AOI {{ s.others.length }}　VIEW {{ visiblePlayers }}　ACK

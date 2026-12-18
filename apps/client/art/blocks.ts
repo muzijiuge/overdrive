@@ -170,6 +170,32 @@ export function texture(o: Obj, face: number, lit = false) {
   }
   return bounded(tiles, key, c.canvas, 450);
 }
+function wallSpot(c: Pen, u: number, v: number, hit: Bounce) {
+  const spot = c.createRadialGradient(u, v, 1, u, v, 25);
+  spot.addColorStop(0, hit.color + "ad");
+  spot.addColorStop(0.45, hit.color + "68");
+  spot.addColorStop(1, hit.color + "00");
+  c.save();
+  c.globalAlpha *= hit.power;
+  c.fillStyle = spot;
+  c.fillRect(u - 25, v - 25, 50, 50);
+  c.restore();
+}
+// Submit the same clipped additive gradient once during scene setup so the
+// first headlight touching a wall need not initialize it during a race.
+let warmed = false;
+export function prepareWallLight() {
+  if (warmed) return;
+  warmed = true;
+  const c = canvas(64, 64, { alpha: false });
+  c.transform(1, -0.12, 0, 1, 0, 6);
+  c.beginPath();
+  c.rect(0, 0, 60, 54);
+  c.clip();
+  c.globalCompositeOperation = "lighter";
+  wallSpot(c, 30, 45, { x: 0, y: 0, color: "#fff2c8", power: 0.5 });
+  canvas(64, 64).drawImage(c.canvas, 0, 0);
+}
 export function building(
   c: Pen,
   o: Obj,
@@ -233,15 +259,7 @@ export function building(
         if (Math.abs(face === 1 ? hit.y - y : hit.x - x) > 0.01) continue;
         const u = (face === 1 ? (hit.x - x) / w : (hit.y - y) / d) * img.width;
         const v = img.height - 9;
-        const spot = c.createRadialGradient(u, v, 1, u, v, 25);
-        spot.addColorStop(0, hit.color + "ad");
-        spot.addColorStop(0.45, hit.color + "68");
-        spot.addColorStop(1, hit.color + "00");
-        c.save();
-        c.globalAlpha *= hit.power;
-        c.fillStyle = spot;
-        c.fillRect(u - 25, v - 25, 50, 50);
-        c.restore();
+        wallSpot(c, u, v, hit);
       }
     }
     printSigns(c, img);

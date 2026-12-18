@@ -90,6 +90,27 @@ export function corner(a: XY, b: XY, c: XY, s: number) {
   };
 }
 
+// Sample the same curve used by the lane follower, then the first car
+// lengths of the exit. A clear lane index alone misses parked players.
+function clearTurn(b: Bot, exit: XY, actors: Actor[]) {
+  const end = b.b0;
+  const angle = heading(end, exit);
+  if (Math.abs(wrap(angle - heading(b.a0, end))) > 2) return false;
+  const margin = extent(b) + 2.7;
+  const mouth = corner(b.a0, end, exit, radius);
+  for (let s = -radius; s <= 16; s += 2) {
+    const pos =
+      s < radius
+        ? corner(b.a0, end, exit, s)
+        : {
+            x: mouth.x + (s - radius) * Math.cos(angle),
+            y: mouth.y + (s - radius) * Math.sin(angle),
+          };
+    if (actors.some((o) => o !== b && dist(pos, o) < margin)) return false;
+  }
+  return true;
+}
+
 export class Lanes {
   holds = new Map<string, Bot>();
   constructor(private random: () => number) {}
@@ -126,15 +147,12 @@ export class Lanes {
       for (const [i, b] of row.entries()) {
         const a = b.a0,
           end = b.b0,
-          next = b.next!,
           id = key(end);
         const len = dist(a, end),
           remaining = len - b.u,
           angle = heading(a, end);
-        const turn = wrap(heading(end, next) - angle),
-          v = speed(b);
+        const v = speed(b);
         const leader = row[i - 1];
-        const far = lines.get(segment(end, next))?.at(-1);
         let want = b.cruise;
         if (leader) {
           const free = leader.u - b.u - extent(b) - extent(leader) - 1.3;
@@ -227,6 +245,45 @@ export class Lanes {
         const yielding = line >= -0.01 && v < 0.15 && want < 0.15;
         if (yielding && this.holds.get(id) === b) this.holds.delete(id);
         const occupied = this.holds.get(id);
+        let next = b.next!;
+        let far = lines.get(segment(end, next))?.at(-1);
+        // Only a stopped queue leader may reconsider a blocked exit, before
+        // entering and after a full signal cycle. Never divert a pursuit.
+        if (
+          b.wait >= 960 &&
+          b.wait % 60 === 0 &&
+          !leader &&
+          v < 0.15 &&
+          line >= -0.01 &&
+          line < 1.25 &&
+          !red &&
+          !closing &&
+          !occupied &&
+          !yielding &&
+          far &&
+          far.u < 10 + extent(b) &&
+          far.wait >= 480 &&
+          !b.police
+        ) {
+          const actors = [...bots, ...staging, ...drivers].filter(
+            (o) => dist(o, end) < 24,
+          );
+          const exit = graph
+            .get(id)!
+            .find(
+              (o) =>
+                key(o) !== key(next) &&
+                key(o) !== key(a) &&
+                (lines.get(segment(end, o))?.at(-1)?.u ?? Infinity) >=
+                  10 + extent(b) &&
+                clearTurn(b, o, actors),
+            );
+          if (exit) {
+            b.next = next = exit;
+            far = lines.get(segment(end, next))?.at(-1);
+          }
+        }
+        const turn = wrap(heading(end, next) - angle);
         const cannotEnter =
           yielding ||
           red ||

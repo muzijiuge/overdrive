@@ -28,6 +28,9 @@ const stats = {
   busted: 0,
   queuePeak: 0,
   waitPeak: 0,
+  longWaitCarSeconds: 0,
+  slowTicks: [],
+  weather: [],
   queueNode: null,
   peakHeapMiB: 0,
 };
@@ -141,9 +144,40 @@ function observe(tick) {
       stats.queueNode = id;
       stats.queuePeak = n;
     }
+    if (b.wait > 30 * 60) stats.longWaitCarSeconds++;
     if (b.wait > stats.waitPeak) {
       stats.waitPeak = b.wait;
-      stats.waitAt = { tick, node: id, from: key(b.a0), bot: b.id };
+      const hold = world.traffic.lanes.holds.get(id);
+      const point = (o) => [
+        Math.round(o.x * 10) / 10,
+        Math.round(o.y * 10) / 10,
+      ];
+      stats.waitAt = {
+        tick: world.tick,
+        node: id,
+        from: key(b.a0),
+        bot: b.id,
+        pos: point(b),
+        exit: b.next && key(b.next),
+        holder: hold?.id ?? null,
+        nearby: bots
+          .filter((o) => o !== b && dist(o, b.b0) < 24)
+          .map((o) => ({
+            bot: o.id,
+            pos: point(o),
+            wait: o.wait,
+            from: key(o.a0),
+            to: key(o.b0),
+          })),
+        drivers: world
+          .active()
+          .filter((p) => dist(p.car, b.b0) < 24)
+          .map((p) => ({
+            name: p.user.name,
+            pos: point(p.car),
+            phase: p.race?.phase,
+          })),
+      };
     }
   }
   stats.peakHeapMiB = Math.max(
@@ -152,12 +186,21 @@ function observe(tick) {
   );
 }
 const advance = world.advance.bind(world);
+let previous;
 world.advance = () => {
   if (origin === undefined || world.tick < origin) return advance();
+  const begin = performance.now();
+  const interval = begin - (previous ?? begin);
+  previous = begin;
   const t = world.tick - origin;
   if (t % waveTicks === 0) stage();
   if ([18 * 60, 55 * 60].includes(t % waveTicks)) chase();
   advance();
+  const step = performance.now() - begin;
+  if ((interval > 34 || step > 16.67) && stats.slowTicks.length < 512)
+    stats.slowTicks.push({ tick: world.tick, interval, step });
+  if (stats.weather.at(-1)?.rain !== world.rain)
+    stats.weather.push({ tick: world.tick, rain: world.rain });
   observe(t);
 };
 process.on("message", (kind) => {
@@ -171,7 +214,11 @@ process.on("message", (kind) => {
     // Let the normal first radio event open the waterfront route.
     origin = Math.max(903, world.tick + 30);
     process.send({ origin });
-  } else if (kind === "sample") {
+  } else if (kind === "sample" || kind === "finish") {
+    // IPC and WebSocket delivery are independent. Put the sampling boundary
+    // after this tick's awards on each script's ordered connection.
+    if (kind === "finish")
+      for (const p of drivers) p.send({ mixedEnd: world.tick });
     process.send({
       stats: {
         ...stats,

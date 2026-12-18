@@ -12,7 +12,7 @@ import {
 import { type Settings, setup } from "../../packages/game-data";
 import { speed, wrap } from "../../packages/physics";
 import { squash as Q, lift as Z, canvas, ink, type Pen } from "./art/base";
-import { building } from "./art/blocks";
+import { building, prepareWallLight } from "./art/blocks";
 import { prepareRoad, ground } from "./art/ground";
 import { intersection, type Bounce } from "./art/occlusion";
 import { Fleet } from "./art/fleet";
@@ -53,6 +53,7 @@ export class Scene {
   mileage = new Map<string, number>();
   constructor(el: HTMLCanvasElement) {
     this.c = el.getContext("2d", { alpha: false })!;
+    prepareWallLight();
   }
   draw(s: State, p: Actor, opts: Settings, intro = false) {
     const c = this.c,
