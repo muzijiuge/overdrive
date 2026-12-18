@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Traffic, assignment } from "../apps/server/traffic";
 import { World } from "../apps/server/world";
 import { Store } from "../apps/server/store";
-import { roads, dist } from "../packages/map-data";
+import { roads, dist, stopLine } from "../packages/map-data";
 import { cars } from "../packages/game-data";
 import { body, step, speed } from "../packages/physics";
 import { heatAt, pursuitTier } from "../packages/game-data/pursuit";
@@ -141,6 +141,49 @@ test("approach a parked driver, pass on an open boulevard, yield with a blocked 
       );
   }
 });
+for (const [label, offset, vx] of [
+  ["stopped short of the line", -0.5, 0],
+  ["braking to a stop after reserving", -0.5, 1.1],
+  ["already across the line", 0.5, 0],
+] as const)
+  test("waterfront junction priority when " + label, () => {
+    const traffic = new Traffic();
+    const [east, south] = traffic.bots.slice(1, 3);
+    traffic.bots = [east, south];
+    const junction = { x: 310, y: 12 };
+    const exit = { x: 486, y: 12 };
+    const west = { x: 245, y: 12 };
+    const north = { x: 310, y: -88 };
+    const line = stopLine(west, junction)! + 2.25;
+    const committed = offset > 0;
+    const x = junction.x - line + offset;
+    Object.assign(east, body({ x, y: 13.94 }, 0), {
+      a0: west,
+      b0: junction,
+      next: exit,
+      u: x - west.x,
+      vx,
+    });
+    Object.assign(south, body({ x: 308.06, y: -2 }, Math.PI / 2), {
+      a0: north,
+      b0: junction,
+      next: exit,
+      u: -2 - north.y,
+    });
+    const { p } = play();
+    Object.assign(p.car, body({ x: x + 5.6, y: 13.94 }, 0));
+    // The car ahead blocks only the eastbound lane. The southbound car
+    // can turn east without touching either stopped vehicle.
+    for (let t = 0; t < 960; t++) {
+      traffic.step(t, committed || t < 600 ? [p] : []);
+      if (!committed) assert(east.x <= junction.x - line + 0.01);
+      assert(dist(south, p.car) > 4.5);
+      if (t < 480) assert(south.a0 === north, "no red light crossing");
+    }
+    assert.equal(south.a0, committed ? north : junction);
+    for (let t = 960; t < 1320; t++) traffic.step(t, []);
+    assert(east.a0 === junction, "traffic must resume once the lane clears");
+  });
 test("wet and dry handbrake catches across the entire garage, finite grip under load", () => {
   for (const wet of [false, true])
     for (const spec of cars) {

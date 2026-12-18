@@ -33,6 +33,23 @@ export function pool(
   ratio = 0.8,
 ) {
   if (strength < 0.01) return;
+  c.save();
+  c.globalCompositeOperation = "lighter";
+  halo(c, x, y, r, col, c.globalAlpha * clamp(strength), ratio);
+  c.restore();
+}
+
+// The caller owns the additive pass. Set absolute opacity for each light
+// so neighbouring lights never inherit the previous light's intensity.
+function halo(
+  c: Pen,
+  x: number,
+  y: number,
+  r: number,
+  col: string,
+  alpha: number,
+  ratio = 0.8,
+) {
   let tex = halos.get(col);
   if (!tex) {
     const g = canvas(96, 96),
@@ -46,11 +63,8 @@ export function pool(
     tex = g.canvas;
     halos.set(col, tex);
   }
-  c.save();
-  c.globalCompositeOperation = "lighter";
-  c.globalAlpha *= clamp(strength);
+  c.globalAlpha = alpha;
   c.drawImage(tex, x - r, y - r * ratio, r * 2, r * 2 * ratio);
-  c.restore();
 }
 export function shadow(c: Pen, o: Obj, s: Sky, block: boolean, low: boolean) {
   const w = o.w / 2,
@@ -107,6 +121,27 @@ export function shadow(c: Pen, o: Obj, s: Sky, block: boolean, low: boolean) {
   }
   c.restore();
 }
+// Keep the two local footprints independent of the current camera transform.
+const footprints = new Map<number, { outer: Path2D; inner: Path2D }>();
+function footprint(id: number) {
+  const cached = footprints.get(id);
+  if (cached) return cached;
+  const half = lengthOf(id) * 0.5,
+    width = (cars[id] || cars[1]).width * 0.5;
+  const outer = new Path2D(),
+    inner = new Path2D();
+  outer.roundRect(
+    -half - 0.12,
+    -width - 0.14,
+    2 * half + 0.24,
+    2 * width + 0.28,
+    0.42,
+  );
+  inner.roundRect(-half, -width, half * 2, width * 2, 0.32);
+  const pair = { outer, inner };
+  footprints.set(id, pair);
+  return pair;
+}
 export function carShadow(c: Pen, o: Actor, sky: Sky, lights: XY[]) {
   let dx = sky.dx * 0.65,
     dy = sky.dy * 0.65,
@@ -125,32 +160,20 @@ export function carShadow(c: Pen, o: Actor, sky: Sky, lights: XY[]) {
       bright = 0.34 + 0.29 * k;
     }
   }
-  const data = cars[o.car] || cars[1],
-    half = lengthOf(o.car) * 0.5,
-    width = data.width * 0.5;
+  const { outer, inner } = footprint(o.car);
   c.save();
   c.translate(o.x + dx, o.y + dy);
   c.rotate(o.a);
   c.fillStyle = "#060a1a";
   c.globalAlpha = bright;
-  c.beginPath();
-  c.roundRect(
-    -half - 0.12,
-    -width - 0.14,
-    2 * half + 0.24,
-    2 * width + 0.28,
-    0.42,
-  );
-  c.fill();
+  c.fill(outer);
   c.restore();
   c.save();
   c.translate(o.x, o.y);
   c.rotate(o.a);
   c.globalAlpha = 0.71;
   c.fillStyle = "#050a1b";
-  c.beginPath();
-  c.roundRect(-half, -width, half * 2, width * 2, 0.32);
-  c.fill();
+  c.fill(inner);
   c.restore();
 }
 export function gradeGround(c: Pen, w: number, h: number, s: Sky) {
@@ -292,24 +315,26 @@ export function beams(
   const flash = !!(o.keys & 64),
     a = flash ? 0.95 : 0.48 * s.night + (s.wet ? 0.1 : 0);
   const half = lengthOf(o.car) / 2;
+  c.save();
+  c.globalCompositeOperation = "lighter";
   if (o.m[5])
-    pool(c, 0, 0, 3, o.m[5] === 1 ? "#14edea" : "#ff26c3", 0.53, 0.67);
+    halo(c, 0, 0, 3, o.m[5] === 1 ? "#14edea" : "#ff26c3", 0.53, 0.67);
   for (let side of [-1, 1]) {
-    pool(
-      c,
-      -half,
-      side * 0.65,
-      o.keys & 2 ? 2.1 : 1.15,
-      "#f62542",
-      o.keys & 2 ? 0.77 : 0.43 * s.night,
-    );
+    if (o.keys & 2 || 0.43 * s.night >= 0.01)
+      halo(
+        c,
+        -half,
+        side * 0.65,
+        o.keys & 2 ? 2.1 : 1.15,
+        "#f62542",
+        o.keys & 2 ? 0.77 : 0.43 * s.night,
+      );
     if (!a) continue;
     const col = lamps[o.m[4]];
     c.save();
     c.translate(half - 0.14, 0.64 * side);
     c.rotate(side * 0.068);
     // Graduated fringe with a hot central strip, kept at the art-pixel grid.
-    c.globalCompositeOperation = "lighter";
     const length = flash ? 14 : 9.6;
     const range = (length * 102) / 168;
     c.globalAlpha = Math.min(1, a * 1.055);
@@ -325,8 +350,66 @@ export function beams(
       cut,
       range,
     );
-    c.globalAlpha = 1;
-    pool(c, Math.min(1.1, cut * 0.5), 0, Math.min(2, cut), col, a * 0.47, 0.42);
+    if (a * 0.47 >= 0.01)
+      halo(
+        c,
+        Math.min(1.1, cut * 0.5),
+        0,
+        Math.min(2, cut),
+        col,
+        a * 0.47,
+        0.42,
+      );
     c.restore();
   }
+  c.restore();
+}
+
+export function vehicleLights(
+  c: Pen,
+  o: Actor,
+  angle: number,
+  night: number,
+  tick: number,
+) {
+  const cos = Math.cos(angle),
+    sin = Math.sin(angle);
+  const edge = lengthOf(o.car) / 2 - 0.12;
+  const front = o.keys & 64 ? 1 : 0.38 * night;
+  const light = (
+    x: number,
+    y: number,
+    radius: number,
+    color: string,
+    opacity: number,
+  ) =>
+    halo(
+      c,
+      x * cos - y * sin,
+      (x * sin + y * cos) * squash - 0.53,
+      radius,
+      color,
+      opacity,
+    );
+  c.save();
+  c.globalCompositeOperation = "lighter";
+  for (let side of [-1, 1]) {
+    if (front >= 0.01) light(edge, side * 0.65, 1, lamps[o.m[4]], front);
+    light(-edge, side * 0.61, o.keys & 2 ? 1.25 : 0.56, "#ff1537", 0.72);
+    if ((o.hazard || o.keys & (side === -1 ? 512 : 1024)) && tick % 36 < 18)
+      for (const end of [-edge, edge])
+        light(end, 0.81 * side, 1.2, "#ff8000", 0.96);
+    if (o.siren)
+      halo(
+        c,
+        0,
+        -1.4,
+        2.35,
+        (tick + Number(o.id.slice(1) || 0) * 5) % 22 > 10
+          ? "#ff153d"
+          : "#268aff",
+        0.78,
+      );
+  }
+  c.restore();
 }

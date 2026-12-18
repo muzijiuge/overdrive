@@ -51,6 +51,9 @@ async function capture(path) {
         ["bridge", 351, -406, 1, 12, false, 0.16],
         ["convoy", 249, 12, 32, 21, true, 0],
         ["traffic", 41, 12, 32, 16, false, 0],
+        ["lights", 0, 0, 8, 22, true, 0],
+        ["dusk", 274, 12, 8, 17.4, false, -0.27],
+        ["day", 165, -620, 8, 12, false, 0],
       ]) {
         const scene = new Scene(el);
         const cars = Array.from({ length: number }, (_, i) => ({
@@ -69,6 +72,17 @@ async function capture(path) {
           vy: 0,
           tank: 1,
         }));
+        if (number === 8) {
+          // Exercise both indicator phases, brake lights, high beams, neon,
+          // a police car and a ghost alongside ordinary vehicles.
+          for (const [i, car] of cars.entries()) {
+            car.keys = [1, 2, 64, 512, 1024, 1, 66, 33][i];
+            car.m[5] = i % 3;
+            car.hazard = i === 5;
+          }
+          Object.assign(cars[6], { car: 9, id: "p6", siren: true });
+          cars[7].id = "ghost";
+        }
         const state = {
           tick: 360,
           hour,

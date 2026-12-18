@@ -2,6 +2,7 @@
 
 | 资源 | 来源、许可与去向 |
 |---|---|
+| 六车比例校准 | 在项目脚本中按车型重采样原有四视图，调用随仓库保留的 MIT 切片器。尾翼支架、端板由程序生成。[校准对照](screenshots/vehicles-calibration.png) 使用本地 Chrome 和已有 Fusion Pixel 字库。未引入第三方模型或贴图。 |
 | 四视图转换、Viewer 和辅助脚本 | [Daniel White / sprite-stacking](https://github.com/danielwh2/sprite-stacking/tree/4293acec55c96c79c74c641f3bde5e8e6d07bf4c)，MIT，Copyright © 2026 Daniel White。保存上游目录和 [LICENSE](tools/sprite-stacking/LICENSE)。使用该工具生成本项目切片。上游演示车、演示场景不作为游戏资产发布。 |
 | Fusion Pixel 12px proportional 简体中文 | [TakWolf 2026.11.10 发行版](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10)，取 TTF WOFF2 包内 zh_hans 文件，未改字形，文件名改为 fusion.woff2。实际发行包附 SIL OFL 1.1，保留 [OFL](apps/client/public/fonts/OFL.txt) 和 [上游字库声明](apps/client/public/fonts/LICENSES)。随游戏本地部署，禁止单独售卖字库。 |
 | 滨水与广场 | 七类新增实体、植被和波纹由项目代码生成，沿用仓库所附 Fusion Pixel。waterfront-compare.png 和 waterfront-turn.png 为本地 Chrome 渲染与对照。没有新引入第三方模型、字体或贴图。 |

@@ -1,16 +1,7 @@
 import { canvas, lift, squash } from "./base";
 import type { Stack } from "./stack";
+import { geometry } from "./geometry";
 
-// Normalized rear and front axle stations on the hand-checked +Y strips.
-const axle = [
-  [0.165, 0.795],
-  [0.204, 0.792],
-  [0.19, 0.773],
-  [0.234, 0.79],
-  [0.184, 0.761],
-  [0.247, 0.81],
-];
-const radius = [0.33, 0.344, 0.359, 0.392, 0.373, 0.354];
 // Reuse the coverage scratchpad across synchronous projections.
 const coverage = new Uint32Array(116 * 116);
 let scratch: ImageData | undefined;
@@ -110,8 +101,7 @@ export function project(
     limitY =
       Math.ceil((Math.abs(sin) * long + Math.abs(cos) * (half + 0.16)) * 14) +
       2;
-  const [rear, front] = axle[car],
-    R = radius[car],
+  const { rear, front, radius: R } = geometry[car],
     steer = pose.steer * 0.15;
   const rim = rims[paint[1]],
     spokes = paint[1] === 0 ? 5 : paint[1] === 1 ? 6 : 8;

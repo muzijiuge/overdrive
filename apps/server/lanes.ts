@@ -222,8 +222,13 @@ export class Lanes {
           line > (v * v) / 13 + 0.5 &&
           line < 26 &&
           line > (v * ticksLeft) / 60;
+        // A blocked approach can stop after reserving on the way in. Give
+        // cross traffic its turn only while the bumper is still behind the line.
+        const yielding = line >= -0.01 && v < 0.15 && want < 0.15;
+        if (yielding && this.holds.get(id) === b) this.holds.delete(id);
         const occupied = this.holds.get(id);
         const cannotEnter =
+          yielding ||
           red ||
           closing ||
           (occupied && occupied !== b) ||

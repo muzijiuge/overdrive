@@ -14,12 +14,7 @@ import { speed, wrap } from "../../packages/physics";
 import { squash as Q, lift as Z, canvas, ink, type Pen } from "./art/base";
 import { building } from "./art/blocks";
 import { prepareRoad, ground } from "./art/ground";
-import {
-  intersection,
-  lengthOf,
-  lamps as bulbs,
-  type Bounce,
-} from "./art/occlusion";
+import { intersection, type Bounce } from "./art/occlusion";
 import { Fleet } from "./art/fleet";
 const structures = [
   "shop",
@@ -40,6 +35,7 @@ import {
   reflection,
   glitter,
   beams,
+  vehicleLights,
 } from "./art/lighting";
 import { streetModel, lampHead, bulbHeight } from "./art/street-models";
 import { monument } from "./art/monuments";
@@ -428,48 +424,7 @@ export class Scene {
           c.restore();
         }
         c.drawImage(img, -58 / 14, -65 / 14, 116 / 14, 116 / 14);
-        if (o.id !== "park" && o.id !== "ghost") {
-          for (let b of [-1, 1]) {
-            const T = o.a + a,
-              edge = lengthOf(o.car) / 2 - 0.12;
-            const point = (x: number, y: number) =>
-              [
-                x * Math.cos(T) - y * Math.sin(T),
-                (x * Math.sin(T) + y * Math.cos(T)) * Q - 0.53,
-              ] as const;
-            glow(
-              c,
-              ...point(edge, b * 0.65),
-              1,
-              bulbs[o.m[4]],
-              o.keys & 64 ? 1 : 0.38 * night,
-            );
-            glow(
-              c,
-              ...point(-edge, b * 0.61),
-              o.keys & 2 ? 1.25 : 0.56,
-              "#ff1537",
-              0.72,
-            );
-            if (
-              (o.hazard || o.keys & (b === -1 ? 512 : 1024)) &&
-              s.tick % 36 < 18
-            )
-              for (let end of [-edge, edge])
-                glow(c, ...point(end, 0.81 * b), 1.2, "#ff8000", 0.96);
-            if (o.siren)
-              glow(
-                c,
-                0,
-                -1.4,
-                2.35,
-                (s.tick + Number(o.id.slice(1) || 0) * 5) % 22 > 10
-                  ? "#ff153d"
-                  : "#268aff",
-                0.78,
-              );
-          }
-        }
+        if (o.id !== "park") vehicleLights(c, o, o.a + a, night, s.tick);
       }
     }
     const poles = objects

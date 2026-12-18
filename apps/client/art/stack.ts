@@ -1,13 +1,12 @@
 import { project, neutral, type Pose } from "./volume";
 import { paints, cars, setup } from "../../../packages/game-data";
 import { canvas, tint, ink, squash, lift, bounded } from "./base";
-const fleet = ["plum", "swallow", "tide", "blaze", "meteor", "pine"].map(
-  (model) => {
-    const img = new Image();
-    img.src = "/" + model + ".png";
-    return img;
-  },
-);
+import { geometry, layers } from "./geometry";
+const fleet = geometry.map(({ model }) => {
+  const img = new Image();
+  img.src = "/" + model + ".png";
+  return img;
+});
 export const preload = () => Promise.all(fleet.map((img) => img.decode()));
 export type Stack = {
   sheet: HTMLCanvasElement;
@@ -28,9 +27,10 @@ export function vehicle(id: number, m = setup()) {
   if (id < 6) {
     const source = fleet[id],
       stride = source.width,
-      W = stride / 28,
+      spec = geometry[id],
+      W = stride / layers,
       H = source.height;
-    if (!Number.isInteger(W) || W < 20 || H < 40)
+    if (W !== spec.columns || H !== spec.rows)
       throw Error("Invalid slice strip " + id);
     const c = canvas(stride, H, { willReadFrequently: true });
     c.drawImage(source, 0, 0);
@@ -89,21 +89,51 @@ export function vehicle(id: number, m = setup()) {
     c.putImageData(frame, 0, 0);
     if (m[2]) {
       const { box } = ink(c),
-        top = m[2] === 2 ? 24 : 20;
-      for (let z = 13; z < top; z++)
-        for (let f of [0.25, 0.75]) box(W * (z + f), 4, 2, 3, dark);
-      box(W * top + 1, 2, W - 2, 5, m[2] === 2 ? dark : paint);
-      box(W * top + 1, 2, W - 2, 1, "#b3bbc4");
+        high = m[2] === 2,
+        step = spec.len / H,
+        mount = Math.round(0.18 / step),
+        depth = Math.round((high ? 0.29 : 0.2) / step),
+        left = Math.round(W / 4),
+        posts = [left, W - left - 2];
+      // Find the deck after removing Tide's factory wing. Keep the end
+      // plates inside the strip and the same origin as the body.
+      const decks = posts.map((x) => {
+        let z = layers - 1;
+        while (z > 0 && !d[4 * (mount * stride + z * W + x) + 3]) z--;
+        return z;
+      });
+      const top = Math.min(
+        layers - 2,
+        Math.max(...decks) +
+          (high ? Math.round((0.3 * layers) / spec.height) : 2),
+      );
+      for (const [i, x] of posts.entries())
+        for (let z = decks[i] + 1; z < top; z++)
+          box(W * z + x, mount - 1, 2, 3, dark);
+      box(
+        W * (top - 1) + 2,
+        1,
+        W - 4,
+        depth,
+        high ? "#252c45" : tint(paint, -52),
+      );
+      box(W * top + 1, 1, W - 2, depth, high ? dark : paint);
+      box(W * top + 1, 1, W - 2, 1, "#b3bbc4");
+      if (high)
+        for (const x of [1, W - 3]) {
+          box(W * top + x, 0, 2, depth + 2, dark);
+          box(W * (top + 1) + x, 0, 2, depth + 2, paint);
+        }
     }
     return bounded(
       library,
       key,
       {
         sheet: c.canvas,
-        count: 28,
-        scale: cars[id].len / H,
-        cross: (cars[id].width * 1.06) / W,
-        rise: [1.58, 1.46, 1.48, 1.37, 1.18, 1.64][id] / 28,
+        count: layers,
+        scale: spec.len / H,
+        cross: spec.span / W,
+        rise: spec.height / layers,
       },
       55,
     );

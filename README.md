@@ -57,6 +57,7 @@ npm start
 | npm run drive | Chrome 键盘驾驶至车行、选色购买、重载 |
 | npm run load | 默认 LOAD_N=32 个独立本机 WebSocket 连接 12 秒，可设 LOAD_MS=120000 持续变换油门和方向 |
 | npm run crowd | 17439 端口，生产构建中一个 Chrome 驾驶端和 31 个脚本连接同城，记录 10 秒可见车手数、帧间隔和异常 |
+| npm run mixed | 17442 端口，先构建。默认 30 分钟，1 个 Chrome 观察端和 31 路脚本同城，交替发起两组赛事与四路五星追逐。逐分钟记录和汇总见 `test-results/mixed-时间戳/` |
 | npm run render | 17525 端口，同一镜头下分别模拟 1、8、16、32 辆车转向，测纯场景绘制。没有网络与 HUD。传入解压后的旧版目录可用同一脚本补测旧版 |
 | npm run patrol | 两段从不同位置起步的服务器模拟，无预设警情，检查一星逃脱与连续升到五星的包夹和被捕 |
 | npm run road-chase | 17441 端口，预置车辆起点，从零警情通过 Chrome 键盘实跑至逃脱或被捕，可耗时约两分钟。输出本轮实际峰值星级 |
@@ -70,12 +71,13 @@ npm start
 | npm run radio | Chrome 实驾至南堤，验证电台限时赛、导航、报名与个人计时奖励 |
 | npm run audit:map | 车道、转弯、发车位和出生位的车身包络检测，另用两分钟模拟检查 NPC 队列与间距 |
 | npm run lap | 飞燕在干燥、无交通的外圈做固定步长驾驶测试 |
-| npm run assets | Python 重建全部切片、校验并导出预览和 Viewer |
-| npm run pixels -- 参考目录 | 17527 端口，依次在参考目录和当前项目加载客户端。比较八个场景的 16 帧原始画面。参考目录需有 apps/client（含 public）和 packages，差异图写到 test-results/pixels |
+| npm run assets | Python 通过 Node 读取车型尺寸，重建切片并导出预览和 Viewer。追加 `-- --preview` 只生成预览与临时切片，追加 `-- --check` 重切比对两份部署条带 |
+| npm run pixels -- 参考目录 | 17527 端口，依次在参考目录和当前项目加载客户端。比较 11 个场景的 22 帧原始画面。参考目录需有 apps/client（含 public）和 packages，差异图写到 test-results/pixels |
+| npm run projection -- 参考目录 | 17528 端口，比较六车 256 个角度、三套改装、轮毂转动和车身姿态的投影像素。与 pixels 使用同一参考目录，需保留对应版本的车身素材 |
 | npm run review | 浏览器逐车八角度和分区截图，使用独立的美术检查页面 |
 | npm run format | 格式化开发源码 |
 
-PowerShell 中单独执行 `$env:LINK='1'` 后跑 `npm run drift`，可验证连续左右切换。设置 `$env:MOVING='1'` 后跑 `npm run render`，可验证 32 辆车经过灯塔与桥面时的绘制开销。设置 `$env:TURNING='1'` 后跑 `npm run render` 可测滨海连续转向，优先于 MOVING。恢复默认模式时将对应变量设为 `$null`。
+PowerShell 中单独执行 `$env:LINK='1'` 后跑 `npm run drift`，可验证连续左右切换。设置 `$env:MOVING='1'` 后跑 `npm run render`，可验证 32 辆车经过灯塔与桥面时的绘制开销。设置 `$env:TURNING='1'` 后跑 `npm run render` 可测滨海连续转向，优先于 MOVING。设置 `$env:MIXED_SECONDS='60'` 后跑 `npm run mixed` 可快速检查第一轮报名和结算，支持 45–7200 秒。恢复默认模式时将对应变量设为 `$null`。
 
 浏览器测试需要本机 Chrome，或将 BROWSER 设为 msedge。smoke、drive、load 启动独立进程，分别使用 17423、17425、17424 端口和 test-results 下的临时数据库。先运行 build，修改代码后重新构建。自动驾驶会受到调度、帧率和交通影响，失败时结合坐标、截图和日志定位。jitter、radio、convoy 分别使用 17426、17427、17428。美术检查用 17522。为减少帧率测量干扰，请逐项运行。PowerShell 下用 `$env:CHASE='1'` 后运行 `npm run smoke` 可延长驾驶直到搜索和追逐结算。测试连接均仅存在于独立的临时城市，正式服务不加入任何假玩家。切片工具需要 Python 3、Pillow、NumPy，运行游戏无需 Python。
 

@@ -17,6 +17,7 @@
     "jitter": "tsx tests/jitter.mjs",
     "smoke": "tsx tests/browser.mjs",
     "load": "node tests/load.mjs",
+    "mixed": "tsx tests/mixed.mjs",
     "drive": "node tests/drive-store.mjs",
     "review": "node tools/asset-pipeline/review.mjs",
     "compare": "node tools/asset-pipeline/compare.mjs",
@@ -31,6 +32,7 @@
     "drift": "node tests/drift.mjs",
     "render": "node tests/render.mjs",
     "pixels": "node tests/pixels.mjs",
+    "projection": "node tests/projection.mjs",
     "heat": "tsx tests/heat.mjs",
     "crowd": "tsx tests/crowd.mjs"
   },
