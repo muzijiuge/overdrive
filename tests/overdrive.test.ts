@@ -184,6 +184,69 @@ for (const [label, offset, vx] of [
     for (let t = 960; t < 1320; t++) traffic.step(t, []);
     assert(east.a0 === junction, "traffic must resume once the lane clears");
   });
+for (const mode of [
+  "persistent",
+  "transient",
+  "both blocked",
+  "patrol",
+] as const)
+  test("south quay exit queue: " + mode, () => {
+    const traffic = new Traffic();
+    const [south, east] = traffic.bots.slice(2, 4);
+    traffic.bots = [south, east];
+    const north = { x: 24, y: -88 },
+      quay = { x: 24, y: 12 };
+    const destination = { x: 96, y: 12 };
+    const line = stopLine(north, quay)! + 2.25;
+    Object.assign(south, body({ x: 22.06, y: quay.y - line }, Math.PI / 2), {
+      a0: north,
+      b0: quay,
+      u: 100 - line,
+      next: destination,
+      police: mode === "patrol",
+    });
+    Object.assign(east, body({ x: 33, y: 13.94 }, 0), {
+      a0: quay,
+      b0: destination,
+      u: 9,
+      next: { x: 170, y: 12 },
+    });
+    const { p, w } = play();
+    Object.assign(p.car, body({ x: 38.6, y: 13.94 }, 0));
+    const west = w.enter("", "西侧停车", 0, () => {});
+    Object.assign(west.car, body({ x: 14, y: 10.06 }, Math.PI));
+    for (let t = 0; t < 1920; t++) {
+      const drivers =
+        mode === "both blocked"
+          ? [p, west]
+          : mode === "transient" && t >= 300
+            ? []
+            : [p];
+      const { x, y } = south;
+      traffic.step(t, drivers);
+      assert(dist(south, { x, y }) < 0.4, "no jumping between lanes");
+      assert(dist(south, east) > 4.5);
+      if (south.a0 === north && (t < 1440 || mode !== "persistent"))
+        assert.deepEqual(south.next, destination);
+      if (
+        (mode === "persistent" && t < 1440) ||
+        mode === "both blocked" ||
+        mode === "patrol"
+      )
+        assert(south.y <= quay.y - line + 0.01, "wait behind the stop line");
+      if (south.a0 === quay && south.u > 8) break;
+    }
+    if (mode === "both blocked" || mode === "patrol")
+      assert.equal(south.a0, north);
+    else {
+      assert.equal(south.a0, quay);
+      assert(south.u > 8, "rear must clear the junction");
+      assert.deepEqual(
+        south.b0,
+        mode === "persistent" ? { x: -29, y: 12 } : destination,
+      );
+    }
+  });
 test("wet and dry handbrake catches across the entire garage, finite grip under load", () => {
   for (const wet of [false, true])
     for (const spec of cars) {

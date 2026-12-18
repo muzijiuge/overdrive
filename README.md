@@ -79,6 +79,8 @@ npm start
 
 PowerShell 中单独执行 `$env:LINK='1'` 后跑 `npm run drift`，可验证连续左右切换。设置 `$env:MOVING='1'` 后跑 `npm run render`，可验证 32 辆车经过灯塔与桥面时的绘制开销。设置 `$env:TURNING='1'` 后跑 `npm run render` 可测滨海连续转向，优先于 MOVING。设置 `$env:MIXED_SECONDS='60'` 后跑 `npm run mixed` 可快速检查第一轮报名和结算，支持 45–7200 秒。恢复默认模式时将对应变量设为 `$null`。
 
+混合测试排查长帧时，设置 `$env:MIXED_PROFILE='1'` 记录浏览器支持的长任务和长动画帧。设置 `$env:MIXED_TRACE_TICK='2727'` 会同时开启上述记录，并在目标模拟刻前约 4 秒至后约 5 秒采集 Chrome 跟踪文件。查看同一目录的 `trace.json` 和 `report.json` 中的 `timeline`。原始跟踪文件可能较大，采集与写盘会干扰性能。正常测速前将这两个变量恢复为 `$null`。
+
 浏览器测试需要本机 Chrome，或将 BROWSER 设为 msedge。smoke、drive、load 启动独立进程，分别使用 17423、17425、17424 端口和 test-results 下的临时数据库。先运行 build，修改代码后重新构建。自动驾驶会受到调度、帧率和交通影响，失败时结合坐标、截图和日志定位。jitter、radio、convoy 分别使用 17426、17427、17428。美术检查用 17522。为减少帧率测量干扰，请逐项运行。PowerShell 下用 `$env:CHASE='1'` 后运行 `npm run smoke` 可延长驾驶直到搜索和追逐结算。测试连接均仅存在于独立的临时城市，正式服务不加入任何假玩家。切片工具需要 Python 3、Pillow、NumPy，运行游戏无需 Python。
 
 ## 交付边界与维护
