@@ -31,6 +31,7 @@ let browser,
   latest;
 const watch = { frames: 0, bytes: 0, inputs: 0 };
 const gaps = new Uint32Array(10001);
+const slowSnapshots = new Map();
 let maxScriptGap = 0,
   maxGap = 0,
   peakBytes = 0,
@@ -66,7 +67,20 @@ function receive(p, raw, m = JSON.parse(raw.toString())) {
     maxGap = Math.max(maxGap, gap);
     if (p !== watch) maxScriptGap = Math.max(maxScriptGap, gap);
     gaps[Math.min(10000, Math.round(gap * 10))]++;
-    if (gap > 100) slow++;
+    if (gap > 100) {
+      slow++;
+      // Group simultaneous delays across the clients by arriving tick.
+      let event = slowSnapshots.get(state.tick);
+      if (!event && slowSnapshots.size < 512) {
+        event = { tick: state.tick, clients: 0, chromeMs: 0, scriptMs: 0 };
+        slowSnapshots.set(state.tick, event);
+      }
+      if (event) {
+        event.clients++;
+        const field = p === watch ? "chromeMs" : "scriptMs";
+        event[field] = Math.max(event[field], gap);
+      }
+    }
     if (state.tick <= p.lastTick) errors.push("non-monotonic snapshot");
   }
   p.lastTick = state.tick;
@@ -123,7 +137,12 @@ function connect(i) {
       }),
     );
     ws.on("message", (raw) => {
+      if (p.endTick !== undefined) return;
       const m = JSON.parse(raw.toString());
+      if (m.mixedEnd !== undefined) {
+        p.endTick = m.mixedEnd;
+        return;
+      }
       if (m.user) {
         if (p.user && m.user.stats.races > p.user.stats.races)
           p.reward = {
@@ -191,11 +210,19 @@ try {
   await page.evaluate(() => {
     const diag = document.querySelector(".diag");
     let last = 0;
-    window.sample = { frames: [], seen: [], cut: 0 };
+    window.sample = { frames: [], seen: [], cut: 0, stalls: [] };
     requestAnimationFrame(function record(t) {
       if (last) {
         window.sample.frames.push(t - last);
         window.sample.seen.push(Number(diag.dataset.visible));
+        if (t - last > 34 && window.sample.stalls.length < 512) {
+          window.sample.stalls.push({
+            tick: Number(diag.dataset.tick),
+            ms: t - last,
+            rain: diag.dataset.rain === "true",
+            visible: Number(diag.dataset.visible),
+          });
+        }
       }
       last = t;
       requestAnimationFrame(record);
@@ -259,7 +286,14 @@ try {
   const elapsed = (performance.now() - started) / 1000;
   const ticks = latest.tick - tick0;
   started = undefined;
-  const { stats } = await message("sample");
+  const { stats } = await message("finish");
+  const deadline = performance.now() + 5000;
+  while (peers.some((p) => p.endTick === undefined)) {
+    if (performance.now() > deadline)
+      throw Error("missing final WebSocket marker");
+    await wait(10);
+  }
+  assert(peers.every((p) => p.endTick === stats.tick));
   const render = await measure(true);
   const network = {
     minAck: Math.min(...all.map((p) => p.ack)),
@@ -274,7 +308,11 @@ try {
     slow,
     peakBytes,
   };
-  const report = { elapsed, render, network, stats, results, errors };
+  const timeline = {
+    frames: await page.evaluate(() => window.sample.stalls),
+    snapshots: [...slowSnapshots.values()],
+  };
+  const report = { elapsed, render, network, stats, results, errors, timeline };
   writeFileSync(folder + "/report.json", JSON.stringify(report, null, 2));
   console.log({ render, network });
   assert.deepEqual(errors, []);
@@ -317,6 +355,8 @@ try {
   }
   for (const [i, p] of stats.racers.entries()) {
     const wins = results.filter((r) => r.i === i);
+    assert.equal(p.finishes, peers[i].user.stats.races);
+    assert.equal(p.wins, peers[i].user.stats.wins);
     assert.equal(p.finishes, wins.length);
     assert.equal(p.wins, wins.filter((r) => !r.solo && r.rank === 1).length);
   }
