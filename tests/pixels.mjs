@@ -44,6 +44,8 @@ async function capture(path) {
       const frames = {};
       for (const [name, x, y, number, hour, rain, turn] of [
         ["mart", 0, 0, 6, 22, true, 0],
+        ["dawn", 0, 0, 6, 5.445, false, 0],
+        ["sunrise", 0, 0, 6, 6.1, false, 0],
         ["coast", 274, 12, 1, 14, false, 0.61],
         ["city", 165, -620, 1, 19, true, Math.PI],
         ["night", -402, -408, 1, 21, false, 0],

@@ -170,6 +170,19 @@ export function texture(o: Obj, face: number, lit = false) {
   }
   return bounded(tiles, key, c.canvas, 450);
 }
+function wallSpot(c: Pen, u: number, v: number, hit: Bounce) {
+  // Preserve the 1 px core and the shoulder 45% of the way from 1 to 25.
+  // Apply power after interpolation to avoid rounding each stop to 8 bits.
+  const spot = c.createRadialGradient(u, v, 0, u, v, 25);
+  spot.addColorStop(1 / 25, hit.color + "ad");
+  spot.addColorStop((1 + 24 * 0.45) / 25, hit.color + "68");
+  spot.addColorStop(1, hit.color + "00");
+  c.save();
+  c.globalAlpha *= hit.power;
+  c.fillStyle = spot;
+  c.fillRect(u - 25, v - 25, 50, 50);
+  c.restore();
+}
 export function building(
   c: Pen,
   o: Obj,
@@ -233,15 +246,7 @@ export function building(
         if (Math.abs(face === 1 ? hit.y - y : hit.x - x) > 0.01) continue;
         const u = (face === 1 ? (hit.x - x) / w : (hit.y - y) / d) * img.width;
         const v = img.height - 9;
-        const spot = c.createRadialGradient(u, v, 1, u, v, 25);
-        spot.addColorStop(0, hit.color + "ad");
-        spot.addColorStop(0.45, hit.color + "68");
-        spot.addColorStop(1, hit.color + "00");
-        c.save();
-        c.globalAlpha *= hit.power;
-        c.fillStyle = spot;
-        c.fillRect(u - 25, v - 25, 50, 50);
-        c.restore();
+        wallSpot(c, u, v, hit);
       }
     }
     printSigns(c, img);

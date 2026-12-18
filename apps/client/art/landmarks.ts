@@ -101,11 +101,13 @@ export function frontageDetails(
     c.drawImage(panel(o.type), -3.6, -3.6, 7.2, 3.6);
     if (sky.night > 0.05) {
       const halo = c.createRadialGradient(0.6, -2.15, 0, 0.6, -2.15, 2.85);
-      halo.addColorStop(0, "#ffc74a66");
-      halo.addColorStop(0.55, "#54d4e530");
+      // Double the stop alphas and halve the multiplier. This keeps the
+      // same fractional-alpha path as wallSpot even at full night.
+      halo.addColorStop(0, "#ffc74acc");
+      halo.addColorStop(0.55, "#54d4e560");
       halo.addColorStop(1, "#52ebcd00");
+      c.globalAlpha *= sky.night * 0.5;
       c.globalCompositeOperation = "lighter";
-      c.globalAlpha *= sky.night;
       c.fillStyle = halo;
       c.fillRect(-3, -5.3, 7, 6.5);
     }
